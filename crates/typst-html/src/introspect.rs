@@ -171,7 +171,7 @@ impl HtmlIntrospectorBuilder {
                         .discover_tag(tag, HtmlPosition::new(current_position.clone()));
                     current_position.pop();
                 }
-                HtmlNode::Text(_, _) => {}
+                HtmlNode::Text(..) => {}
                 HtmlNode::Element(elem) => {
                     let is_root = elem.tag == tag::html;
                     if !is_root {

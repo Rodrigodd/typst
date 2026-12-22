@@ -209,7 +209,7 @@ fn html_document_common(
 
         head.children.push(
             HtmlElement::new(tag::style)
-                .with_children(eco_vec![HtmlNode::Text(
+                .with_children(eco_vec![HtmlNode::text(
                     EQUATION_CSS_STYLES.clone(),
                     Span::detached(),
                 )])
@@ -329,7 +329,7 @@ fn head_element(info: &DocumentInfo) -> HtmlElement {
     if let Some(title) = &info.title {
         children.push(
             HtmlElement::new(tag::title)
-                .with_children(eco_vec![HtmlNode::Text(title.clone(), Span::detached())])
+                .with_children(eco_vec![HtmlNode::text(title.clone(), Span::detached())])
                 .into(),
         );
     }

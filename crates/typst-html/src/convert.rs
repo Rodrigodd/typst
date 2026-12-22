@@ -107,7 +107,7 @@ fn handle(
         } else {
             elem.text.clone()
         };
-        handle_text(converter, text, elem.span());
+        handle_text(converter, text, elem.span(), child.span_offset());
     } else if let Some(elem) = child.to_packed::<HElem>()
         && elem.amount.is_zero()
     {
@@ -132,7 +132,7 @@ fn handle(
         } else {
             SmartQuotes::fallback(double)
         };
-        handle_text(converter, quote.into(), child.span());
+        handle_text(converter, quote.into(), child.span(), 0);
     } else if let Some(elem) = child.to_packed::<BoxElem>() {
         handle_box(converter, elem, styles)?;
     } else if let Some(elem) = child.to_packed::<BlockElem>() {
@@ -249,7 +249,15 @@ fn handle_html_elem(
 
 /// Handles arbitrary text while taking care that no whitespace within will be
 /// collapsed by browsers.
-fn handle_text(converter: &mut Converter, text: EcoString, span: Span) {
+///
+/// The `span_offset` is the offset of the text within the node the span points
+/// to.
+fn handle_text(
+    converter: &mut Converter,
+    text: EcoString,
+    span: Span,
+    span_offset: usize,
+) {
     /// Special kinds of characters.
     #[derive(Debug, Copy, Clone, Eq, PartialEq)]
     enum Kind {
@@ -277,7 +285,7 @@ fn handle_text(converter: &mut Converter, text: EcoString, span: Span) {
     }
 
     if converter.whitespace == Whitespace::Pre {
-        converter.push(HtmlNode::Text(text, span));
+        converter.push(HtmlNode::Text(text, span, span_offset));
         return;
     }
 
@@ -301,14 +309,14 @@ fn handle_text(converter: &mut Converter, text: EcoString, span: Span) {
 
         // Emit the unspecial text up to the special character.
         if emitted < i {
-            converter.push_text(&text[emitted..i], span);
+            converter.push_text(&text[emitted..i], span, span_offset + emitted);
             emitted = i;
         }
 
         // Process the special character.
         match kind {
-            Kind::Space => converter.push_text(' ', span),
-            Kind::Tab => converter.push_text('\t', span),
+            Kind::Space => converter.push_text(' ', span, span_offset + i),
+            Kind::Tab => converter.push_text('\t', span, span_offset + i),
             Kind::Newline => {
                 if c == '\r' && text[i + 1..].starts_with('\n') {
                     // Skip the CR because the LF will already turn into
@@ -318,7 +326,7 @@ fn handle_text(converter: &mut Converter, text: EcoString, span: Span) {
                 }
                 converter.push(HtmlElement::new(tag::br).spanned(span));
             }
-            Kind::Ignorable => converter.push_text(c, span),
+            Kind::Ignorable => converter.push_text(c, span, span_offset + i),
         }
         emitted += c.len_utf8();
     }
@@ -329,6 +337,7 @@ fn handle_text(converter: &mut Converter, text: EcoString, span: Span) {
             // Try to reuse the `EcoString` if possible.
             if emitted == 0 { text } else { text[emitted..].into() },
             span,
+            span_offset + emitted,
         );
     }
 }
@@ -538,7 +547,7 @@ impl Converter<'_, '_, '_> {
     fn push(&mut self, node: impl Into<HtmlNode>) {
         let node = node.into();
 
-        if let HtmlNode::Text(text, _) = &node
+        if let HtmlNode::Text(text, ..) = &node
             && (text == " " || text == "\t")
         {
             if let Some(ws) = &mut self.trailing {
@@ -564,8 +573,8 @@ impl Converter<'_, '_, '_> {
     }
 
     /// Shorthand for pushing a text node.
-    fn push_text(&mut self, text: impl Into<EcoString>, span: Span) {
-        self.push(HtmlNode::text(text.into(), span));
+    fn push_text(&mut self, text: impl Into<EcoString>, span: Span, span_offset: usize) {
+        self.push(HtmlNode::Text(text.into(), span, span_offset));
     }
 
     /// If there is trailing whitespace in need of protection, protects it.
@@ -613,7 +622,7 @@ impl<'a> Protector<'a> {
         for node in nodes.make_mut().iter_mut() {
             match node {
                 HtmlNode::Tag(_) => {}
-                HtmlNode::Text(text, _) => {
+                HtmlNode::Text(text, ..) => {
                     if text == " " {
                         match self {
                             Self::Collapsing => {
@@ -686,7 +695,7 @@ fn pre_wrap(nodes: EcoVec<HtmlNode>) -> HtmlElement {
 fn last_char(nodes: &[HtmlNode]) -> Option<char> {
     for node in nodes.iter().rev() {
         if let Some(c) = match node {
-            HtmlNode::Text(s, _) => s.chars().rev().find(|&c| !is_default_ignorable(c)),
+            HtmlNode::Text(s, ..) => s.chars().rev().find(|&c| !is_default_ignorable(c)),
             HtmlNode::Element(e) => last_char(&e.children),
             _ => None,
         } {

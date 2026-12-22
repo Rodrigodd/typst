@@ -116,8 +116,9 @@ impl Output for HtmlDocument {
 pub enum HtmlNode {
     /// An introspectable element that produced something within this node.
     Tag(Tag),
-    /// Plain text.
-    Text(EcoString, Span),
+    /// Plain text, the span it originated from, and the byte offset of the
+    /// text's start within the syntax node referenced by the span.
+    Text(EcoString, Span, usize),
     /// Another element.
     Element(HtmlElement),
     /// Layouted content that will be embedded into HTML as an SVG.
@@ -125,16 +126,17 @@ pub enum HtmlNode {
 }
 
 impl HtmlNode {
-    /// Create a plain text node.
+    /// Create a plain text node that starts at the beginning of the syntax node
+    /// referenced by its span.
     pub fn text(text: impl Into<EcoString>, span: Span) -> Self {
-        Self::Text(text.into(), span)
+        Self::Text(text.into(), span, 0)
     }
 
     /// Returns the span, if any.
     pub fn span(&self) -> Span {
         match self {
             Self::Tag(_) => Span::detached(),
-            Self::Text(_, span) => *span,
+            Self::Text(_, span, _) => *span,
             Self::Element(element) => element.span,
             Self::Frame(frame) => frame.span,
         }

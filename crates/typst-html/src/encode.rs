@@ -98,7 +98,7 @@ fn write_indent(w: &mut Writer) {
 fn write_node(w: &mut Writer, node: &HtmlNode, escape_text: bool) -> SourceResult<()> {
     match node {
         HtmlNode::Tag(_) => {}
-        HtmlNode::Text(text, span) => write_text(w, text, *span, escape_text)?,
+        HtmlNode::Text(text, span, _) => write_text(w, text, *span, escape_text)?,
         HtmlNode::Element(element) => write_element(w, element)?,
         HtmlNode::Frame(frame) => write_frame(w, frame),
     }
@@ -215,7 +215,7 @@ fn starts_with_newline(element: &HtmlElement) -> bool {
     for child in &element.children {
         match child {
             HtmlNode::Tag(_) => {}
-            HtmlNode::Text(text, _) => return text.starts_with(['\n', '\r']),
+            HtmlNode::Text(text, ..) => return text.starts_with(['\n', '\r']),
             _ => return false,
         }
     }
@@ -284,7 +284,7 @@ fn walk_raw_text(
     for c in &element.children {
         match c {
             HtmlNode::Tag(_) => {}
-            HtmlNode::Text(text, span) => f(text, *span)?,
+            HtmlNode::Text(text, span, _) => f(text, *span)?,
             HtmlNode::Element(HtmlElement { span, .. })
             | HtmlNode::Frame(HtmlFrame { span, .. }) => {
                 bail!(*span, "HTML raw text element cannot have non-text children")

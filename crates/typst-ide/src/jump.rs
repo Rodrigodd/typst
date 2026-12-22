@@ -126,7 +126,7 @@ mod jump_from_document_sealed {
                         // position can be correctly resolved by picking another
                         // text node if needed.
                         if reached_leaf_node
-                            && let HtmlNode::Text(_, _) = child
+                            && let HtmlNode::Text(..) = child
                             && let Some(InnerHtmlPosition::Character(offset)) =
                                 position.details()
                         {
@@ -149,7 +149,7 @@ mod jump_from_document_sealed {
                                 // reached the character to which we want to
                                 // jump to.
                                 let text_node_part_len =
-                                    if let HtmlNode::Text(text, _) = text_node_part {
+                                    if let HtmlNode::Text(text, ..) = text_node_part {
                                         text.chars().count()
                                     } else {
                                         0
@@ -167,7 +167,7 @@ mod jump_from_document_sealed {
 
                         current_node = child;
                     }
-                    HtmlNode::Tag(_) | HtmlNode::Text(_, _) | HtmlNode::Frame(_) => {
+                    HtmlNode::Tag(_) | HtmlNode::Text(..) | HtmlNode::Frame(_) => {
                         return None;
                     }
                 }
@@ -186,21 +186,31 @@ mod jump_from_document_sealed {
             }
 
             let source_range = ast_node.range();
-            Some(Jump::File(
-                id,
-                source_range.start
-                    + match (is_text_node, &position.details()) {
-                        (true, Some(InnerHtmlPosition::Character(i))) => {
-                            let source_text = &source.text()[source_range];
-                            let slice: String = source_text
-                                .chars()
-                                .take(i.saturating_sub(prefix_len))
-                                .collect();
-                            slice.len()
-                        }
-                        _ => 0,
-                    },
-            ))
+            let mut offset = 0;
+            if is_text_node {
+                // The text may start somewhere within the syntax node. If the
+                // offset is invalid (e.g. because a case transformation changed
+                // the text's length), we fall back to the start of the node.
+                let source_text = &source.text()[source_range.clone()];
+                let mut rest = source_text;
+                if let HtmlNode::Text(_, _, span_offset) = current_node
+                    && let Some(tail) = source_text.get(*span_offset..)
+                {
+                    offset = *span_offset;
+                    rest = tail;
+                }
+
+                // Translate from characters to bytes.
+                if let Some(InnerHtmlPosition::Character(i)) = position.details() {
+                    offset += rest
+                        .chars()
+                        .take(i.saturating_sub(prefix_len))
+                        .map(char::len_utf8)
+                        .sum::<usize>();
+                }
+            }
+
+            Some(Jump::File(id, source_range.start + offset))
         }
     }
 }
@@ -449,7 +459,7 @@ fn find_in_elem(
                 result.extend(find_in_elem(e, span, current_position));
                 current_position.pop();
             }
-            HtmlNode::Text(_, node_span) => {
+            HtmlNode::Text(_, node_span, _) => {
                 if *node_span == span {
                     return vec![HtmlPosition::new(current_position.clone())];
                 }
@@ -481,11 +491,11 @@ mod tests {
     use std::borrow::Borrow;
     use std::num::NonZeroUsize;
 
-    use ecow::eco_vec;
+    use ecow::{EcoVec, eco_vec};
     use typst::introspection::{HtmlPosition, PagedPosition};
     use typst::layout::{Abs, Point};
     use typst::utils::NonZeroExt;
-    use typst_html::HtmlDocument;
+    use typst_html::{HtmlDocument, HtmlElement, HtmlNode, HtmlSliceExt};
     use typst_layout::PagedDocument;
 
     use super::{Jump, jump_from_click, jump_from_cursor};
@@ -757,6 +767,90 @@ mod tests {
             // Click on the "b" in the math formula
             HtmlPosition::new(eco_vec![1, 1]).in_frame(point(27.0, 5.0)),
             cursor(37),
+        );
+    }
+
+    /// Collects the texts in the element as they'd be observed in the DOM (i.e.
+    /// with adjacent text nodes merged) alongside their positions.
+    fn collect_html_texts(
+        elem: &HtmlElement,
+        path: &mut EcoVec<usize>,
+        texts: &mut Vec<(EcoVec<usize>, String)>,
+    ) {
+        for (child, index) in elem.children.iter_with_dom_indices() {
+            path.push(index);
+            match child {
+                HtmlNode::Element(elem) => collect_html_texts(elem, path, texts),
+                HtmlNode::Text(text, ..) => match texts.last_mut() {
+                    Some((last, buf)) if last == path => buf.push_str(text),
+                    _ => texts.push((path.clone(), text.to_string())),
+                },
+                _ => {}
+            }
+            path.pop();
+        }
+    }
+
+    /// Checks that clicking anywhere in the HTML produced for `line` jumps to
+    /// the corresponding source position. The source consists of `before`,
+    /// `line`, and `after` and must produce exactly the text in `line`.
+    #[track_caller]
+    fn test_click_html_each_char(before: &str, line: &str, after: &str) {
+        let s = format!("{before}{line}{after}");
+        let world = TestWorld::new(&s);
+        let doc: HtmlDocument = typst::compile(&world).output.unwrap();
+
+        let mut texts = Vec::new();
+        collect_html_texts(doc.root(), &mut EcoVec::new(), &mut texts);
+        let full: String = texts.iter().map(|(_, text)| text.as_str()).collect();
+        assert_eq!(full, line);
+
+        let mut offset = before.len();
+        for (path, text) in texts {
+            let ends = text.char_indices().map(|(i, c)| i + c.len_utf8());
+            for (i, end) in std::iter::once(0).chain(ends).enumerate() {
+                let click = HtmlPosition::new(path.clone()).at_char(i);
+                let jump = jump_from_click(&world, &doc, &click);
+                assert_eq!(jump, cursor(offset + end), "{path:?} at char {i}");
+            }
+            offset += text.len();
+        }
+    }
+
+    #[test]
+    fn test_jump_from_click_html_text_show_rule() {
+        let line = "1 2 3 TEST 4 5 TEST 6 7";
+        test_click_html_each_char("", line, "");
+        test_click_html_each_char("#show \"TEST\": it => it\n", line, "");
+        test_click_html_each_char("#show \"TEST\": strong\n", line, "");
+        // Slices of slices.
+        test_click_html_each_char(
+            "#show \"TEST\": it => it\n#show \"ES\": strong\n",
+            line,
+            "",
+        );
+    }
+
+    #[test]
+    fn test_jump_from_click_html_text_show_rule_multibyte() {
+        test_click_html_each_char("#show \"TEST\": strong\n", "Ça TEST vä TEST é!", "");
+    }
+
+    #[test]
+    fn test_jump_from_click_html_ignorable() {
+        // The conversion to HTML splits text at default ignorables, even
+        // without any show rule.
+        test_click_html_each_char("", "auto\u{ad}mobile and more", "");
+    }
+
+    #[test]
+    fn test_jump_from_click_html_raw() {
+        // Syntax highlighting splits up the text.
+        test_click_html_each_char("```rs ", "let hello = 1", "```");
+        test_click_html_each_char(
+            "#show \"lo\": it => it\n```rs ",
+            "let hello = 1",
+            "```",
         );
     }
 
