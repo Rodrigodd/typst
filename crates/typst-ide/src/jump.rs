@@ -592,6 +592,50 @@ mod tests {
         test_click(s, point(21.0, 12.0), cursor(56));
     }
 
+    /// Compiles `prelude` followed by a line of monospace text and checks that
+    /// clicking on each glyph jumps to the corresponding source position.
+    #[track_caller]
+    fn test_click_each_glyph(prelude: &str, line: &str) {
+        let setup = "#set page(width: auto, margin: 0pt)\n\
+                     #set text(font: \"DejaVu Sans Mono\", size: 10pt)\n";
+        let s = format!("{setup}{prelude}\n{line}");
+        let start = s.len() - line.len();
+        // The advance width of all glyphs in DejaVu Sans Mono.
+        let advance = 10.0 * 1233.0 / 2048.0;
+        for i in 0..line.len() {
+            let x = (i as f64 + 0.25) * advance;
+            test_click(s.as_str(), point(x, 5.0), cursor(start + i));
+        }
+    }
+
+    #[test]
+    fn test_jump_from_click_text_show_rule() {
+        // Issue #2854.
+        let line = "1 2 3 TEST 4 5 TEST 6 7";
+        test_click_each_glyph("", line);
+        test_click_each_glyph("#show \"TEST\": it => it", line);
+        test_click_each_glyph("#show \"TEST\": text.with(hyphenate: false)", line);
+        // Slices of slices.
+        test_click_each_glyph("#show \"TEST\": it => it\n#show \"ES\": it => it", line);
+        test_click_each_glyph("#show \"ES\": it => it\n#show \"TEST\": it => it", line);
+    }
+
+    #[test]
+    fn test_jump_from_click_text_show_rule_raw() {
+        // Here, the offset from slicing is combined with the one that results
+        // from syntax highlighting.
+        let s = "#set page(width: auto, margin: 0pt)\n\
+                 #show raw: set text(font: \"DejaVu Sans Mono\", size: 10pt)\n\
+                 #show \"lo\": it => it\n\
+                 ```rs let hello = 1```";
+        let start = s.find("let hello").unwrap();
+        let advance = 10.0 * 1233.0 / 2048.0;
+        for i in 0.."let hello = 1".len() {
+            let x = (i as f64 + 0.25) * advance;
+            test_click(s, point(x, 5.0), cursor(start + i));
+        }
+    }
+
     #[test]
     fn test_jump_from_click_math() {
         test_click("$a + b$", point(28.0, 14.0), cursor(5));
@@ -793,17 +837,14 @@ mod tests {
 
     #[test]
     fn test_text_show_rule_jump() {
-        // Test that a jump from a word affected by a text show rule at least
-        // goes roughly to the right spot. It will not be quite precise because
-        // the text elements are sliced up and text show rules can't currently
-        // apply span offsets (the `styled` element would make the `.text` field
-        // not immediately accessible).
+        // Test that a jump from a word affected by a text show rule goes to the
+        // right spot even though the text elements are sliced up.
         test_click(
             r#"#show "word": underline; This is \ my word."#,
-            //                                    |  ^ clicking here
-            //                                    ^ jumping here
+            //                                       ^ clicking here
+            //                                        ^ jumping here
             point(33.0, 27.0),
-            cursor(36),
+            cursor(39),
         );
     }
 }

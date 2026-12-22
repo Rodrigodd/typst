@@ -134,12 +134,12 @@ pub fn collect<'a>(
 
     if !config.first_line_indent.is_zero() {
         collector.push_item(Item::Absolute(config.first_line_indent, false));
-        collector.spans.push(1, Span::detached());
+        collector.spans.push(1, Span::detached(), 0);
     }
 
     if !config.hanging_indent.is_zero() {
         collector.push_item(Item::Absolute(-config.hanging_indent, false));
-        collector.spans.push(1, Span::detached());
+        collector.spans.push(1, Span::detached(), 0);
     }
 
     for &(child, styles) in children {
@@ -244,7 +244,9 @@ pub fn collect<'a>(
         };
 
         let len = collector.full.len() - prev_len;
-        collector.spans.push(len, child.span());
+        // This is the offset stored on the content itself. The one from the
+        // styles (`TextElem::span_offset`) is added during shaping.
+        collector.spans.push(len, child.span(), child.span_offset());
     }
 
     Ok((collector.full, collector.segments, collector.spans))
@@ -309,7 +311,7 @@ impl<'a> Collector<'a> {
 
 /// Maps byte offsets back to spans.
 #[derive(Default)]
-pub struct SpanMapper(Vec<(usize, Span)>);
+pub struct SpanMapper(Vec<(usize, Span, usize)>);
 
 impl SpanMapper {
     /// Create a new span mapper.
@@ -317,9 +319,10 @@ impl SpanMapper {
         Self::default()
     }
 
-    /// Push a span for a segment with the given length.
-    pub fn push(&mut self, len: usize, span: Span) {
-        self.0.push((len, span));
+    /// Push a span for a segment with the given length. The `span_offset` is
+    /// the offset of the segment's start within the spanned node.
+    pub fn push(&mut self, len: usize, span: Span, span_offset: usize) {
+        self.0.push((len, span, span_offset));
     }
 
     /// Determine the span at the given byte offset.
@@ -327,9 +330,10 @@ impl SpanMapper {
     /// May return a detached span.
     pub fn span_at(&self, offset: usize) -> (Span, u16) {
         let mut cursor = 0;
-        for &(len, span) in &self.0 {
+        for &(len, span, span_offset) in &self.0 {
             if (cursor..cursor + len).contains(&offset) {
-                return (span, u16::try_from(offset - cursor).unwrap_or(0));
+                let offset = span_offset + (offset - cursor);
+                return (span, u16::try_from(offset).unwrap_or(0));
             }
             cursor += len;
         }
