@@ -85,6 +85,11 @@ pub(super) struct Meta {
     /// - If bit n is set, the element is guarded against the n-th show rule
     ///   recipe from the top of the style chain (counting from 1).
     pub lifecycle: SmallBitSet,
+    /// The offset of the content's start within the node its span points to.
+    /// Non-zero for text that was sliced by a text show rule.
+    ///
+    /// This is a `u32` so that it fits into what would otherwise be padding.
+    pub span_offset: u32,
 }
 
 impl RawContent {
@@ -97,6 +102,7 @@ impl RawContent {
                 label: None,
                 location: None,
                 lifecycle: SmallBitSet::new(),
+                span_offset: 0,
             },
             HashLock::new(),
             Span::detached(),

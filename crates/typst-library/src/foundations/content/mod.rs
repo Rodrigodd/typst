@@ -113,6 +113,24 @@ impl Content {
         self
     }
 
+    /// The offset of the content's start within the syntax node referenced by
+    /// its span.
+    ///
+    /// This is only non-zero for text that was sliced by a text show rule. It
+    /// is independent of `TextElem::span_offset`, which lives in the styles. If
+    /// both are present, they add up.
+    pub fn span_offset(&self) -> usize {
+        self.0.meta().span_offset as usize
+    }
+
+    /// Set the offset of the content's start within the syntax node referenced
+    /// by its span. Has no effect if the span is detached.
+    pub fn set_span_offset(&mut self, offset: usize) {
+        if !self.span().is_detached() {
+            self.0.meta_mut().span_offset = offset.try_into().unwrap_or(u32::MAX);
+        }
+    }
+
     /// Get the label of the content.
     pub fn label(&self) -> Option<Label> {
         self.0.meta().label

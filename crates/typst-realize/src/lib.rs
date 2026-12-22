@@ -6,7 +6,7 @@
 
 use std::borrow::Cow;
 use std::cell::LazyCell;
-use std::slice::SliceIndex;
+use std::ops::Range;
 
 use arrayvec::ArrayVec;
 use bumpalo::Bump;
@@ -1438,7 +1438,7 @@ fn visit_regex_match<'a>(
             // This element's text begins before the start of the match, visit
             // that initial part.
             let end = match_range.start - elem_range.start;
-            visit(s, s.store(slice_textual(content, ..end)), styles)?;
+            visit(s, s.store(slice_textual(content, 0..end)), styles)?;
         }
 
         // We visit the matched text itself when at the first element of the
@@ -1466,7 +1466,12 @@ fn visit_regex_match<'a>(
                 // space/linebreak/smartquote ensures we always provide an
                 // element with a `.text` field, so that users can rely on that
                 // field being accessible.
-                TextElem::packed(text).spanned(content.span())
+                let mut elem = TextElem::packed(text).spanned(content.span());
+                if content.is::<TextElem>() {
+                    let start = match_range.start - elem_range.start;
+                    elem.set_span_offset(content.span_offset() + start);
+                }
+                elem
             };
 
             // Apply the show rule and visit the show rule's output element.
@@ -1482,7 +1487,7 @@ fn visit_regex_match<'a>(
             // This element's text finishes after the end of the match, visit
             // that final part.
             let start = match_range.end - elem_range.start;
-            visit(s, s.store(slice_textual(content, start..)), styles)?;
+            visit(s, s.store(slice_textual(content, start..len)), styles)?;
         }
     }
 
@@ -1492,15 +1497,20 @@ fn visit_regex_match<'a>(
 
 /// Takes a text or symbol element and returns an appropriate sliced output
 /// element.
-fn slice_textual(elem: &Content, range: impl SliceIndex<str, Output = str>) -> Content {
-    if let Some(elem) = elem.to_packed::<TextElem>() {
-        // Unfortunately, we can't apply a `TextElem::span_offset` for more
-        // precise tracking here because it creates a user-visible styled
-        // element, nesting the text element, and obscuring the `.text` field.
+fn slice_textual(content: &Content, range: Range<usize>) -> Content {
+    if let Some(elem) = content.to_packed::<TextElem>() {
+        // We store the span offset on the content instead of applying a
+        // `TextElem::span_offset` style because the latter would create a
+        // user-visible styled element, nesting the text element, and obscuring
+        // the `.text` field. Note that the element may itself already be the
+        // result of slicing.
+        let span_offset = content.span_offset() + range.start;
         let mut elem = elem.clone();
         elem.text = elem.text[range].into();
-        elem.pack()
-    } else if let Some(elem) = elem.to_packed::<SymbolElem>() {
+        let mut sliced = elem.pack();
+        sliced.set_span_offset(span_offset);
+        sliced
+    } else if let Some(elem) = content.to_packed::<SymbolElem>() {
         // Symbols are also sliced despite being a single grapheme cluster for
         // consistency with text. We may want to more generally avoid slicing
         // grapheme clusters in the future.
