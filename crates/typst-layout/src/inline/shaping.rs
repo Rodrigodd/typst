@@ -342,7 +342,6 @@ impl<'a> ShapedText<'a> {
         let decos = self.styles.get_cloned(TextElem::deco);
         let fill = self.styles.get_ref(TextElem::fill);
         let stroke = self.styles.resolve(TextElem::stroke);
-        let span_offset = self.styles.get(TextElem::span_offset);
 
         let mut i = 0;
         for ((font, y_offset, glyph_size), group) in self
@@ -398,11 +397,7 @@ impl<'a> ShapedText<'a> {
                     };
                     i += 1;
 
-                    // We may not be able to reach the offset completely if
-                    // it exceeds u16, but better to have a roughly correct
-                    // span offset than nothing.
-                    let mut span = spans.span_at(shaped.range.start);
-                    span.1 = span.1.saturating_add(span_offset.saturating_as());
+                    let span = spans.span_at(shaped.range.start);
 
                     // |<---- a Glyph ---->|
                     //  -->|ShapedGlyph|<--

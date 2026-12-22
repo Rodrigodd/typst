@@ -32,7 +32,7 @@ d4e2471ac27cda3bbd8b56c285dd0191 figure-tags-equation-only-marked-content-with-a
 04921fc62f0fdc8f19495c62366e5efd figure-tags-image-basic
 c08fe735930451017157dcb2ab74552b figure-tags-image-figure-with-caption
 0ad824bab5fac9f1c62c45622cdf6c93 figure-tags-inline-equation-with-caption
-cfbea2d7ed48bff043919987ff2a4130 figure-tags-listing
+c9eb83130676a661629d2784b349e1c3 figure-tags-listing
 434446e66eeb0f1a0cf8d8f307dbe594 figure-tags-only-marked-content
 d65611992ec78a361ab4c599e4a6e67b figure-tags-only-marked-content-with-alt
 d30d960cd017a77c60260a7386df8266 figure-tags-with-alt-flatten-content-basic
@@ -101,7 +101,7 @@ ae9aa00212182ad8cc986d29ea0539de query-tags-duplicate-heading
 c84ca6499156caae240d49e479012d62 query-tags-duplicate-labelled-element
 28246634e0f372da8d5bf731bdfa820f quote-dir-align
 462ca2df0a461ede39d2d9af76ce6d19 quote-dir-author-pos
-39a38207dbd90e53b1e249d95d369848 raw-tags-basic-block
+90a213ff3f1b8c896187f23f4ae296cd raw-tags-basic-block
 4d5040b30582996159517cbc049e7994 raw-tags-basic-inline
 8efa36d951d964961f8829cda55209e9 table-tags-basic
 efbb6418387cf90300ca31f87b9ce91b table-tags-column-and-row-header

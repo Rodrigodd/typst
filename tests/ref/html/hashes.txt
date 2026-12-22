@@ -499,6 +499,7 @@ b616ed4bb5a0113dd2bbd6a0ebac6ea0 quote-custom-smartquotes-escaping-html
 1a9b411ccef9497157f35da49dffa0ce quote-nesting-custom
 9ea0376d04d5c80229af48c7d2eeee48 quote-nesting-html
 62e7284a64596eb4b4c6c2563ab84a03 quote-plato
+22f85fb127764404b0fcffbe97f34fe7 raw-highlight-text-show-rule
 8498ef968b5bdbb377e37da1fa323632 raw-html
 579a4e43087174d0a68087fb296afddd raw-html-inline-spaces
 e7396dd243445deea1123be773e8cc6e ref-basic

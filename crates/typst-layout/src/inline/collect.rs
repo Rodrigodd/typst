@@ -350,8 +350,6 @@ pub fn collect<'a>(
         events.prev_styles = Some(styles);
 
         let len = collector.full.len() - prev_len;
-        // This is the offset stored on the content itself. The one from the
-        // styles (`TextElem::span_offset`) is added during shaping.
         collector.spans.push(len, child.span(), child.span_offset());
     }
 
@@ -482,8 +480,11 @@ impl SpanMapper {
         let mut cursor = 0;
         for &(len, span, span_offset) in &self.0 {
             if (cursor..cursor + len).contains(&offset) {
+                // We may not be able to reach the offset completely if it exceeds
+                // u16, but better to have a roughly correct span offset than
+                // nothing.
                 let offset = span_offset + (offset - cursor);
-                return (span, u16::try_from(offset).unwrap_or(0));
+                return (span, u16::try_from(offset).unwrap_or(u16::MAX));
             }
             cursor += len;
         }

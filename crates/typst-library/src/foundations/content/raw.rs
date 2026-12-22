@@ -86,7 +86,8 @@ pub(super) struct Meta {
     ///   recipe from the top of the style chain (counting from 1).
     pub lifecycle: SmallBitSet,
     /// The offset of the content's start within the node its span points to.
-    /// Non-zero for text that was sliced by a text show rule.
+    /// Non-zero for text that was split up, by a text show rule or by syntax
+    /// highlighting.
     ///
     /// This is a `u32` so that it fits into what would otherwise be padding.
     pub span_offset: u32,

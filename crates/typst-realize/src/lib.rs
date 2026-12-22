@@ -1499,11 +1499,8 @@ fn visit_regex_match<'a>(
 /// element.
 fn slice_textual(content: &Content, range: Range<usize>) -> Content {
     if let Some(elem) = content.to_packed::<TextElem>() {
-        // We store the span offset on the content instead of applying a
-        // `TextElem::span_offset` style because the latter would create a
-        // user-visible styled element, nesting the text element, and obscuring
-        // the `.text` field. Note that the element may itself already be the
-        // result of slicing.
+        // Note that the element may itself already be the result of slicing, so
+        // we add to its existing span offset.
         let span_offset = content.span_offset() + range.start;
         let mut elem = elem.clone();
         elem.text = elem.text[range].into();

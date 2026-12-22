@@ -1006,10 +1006,7 @@ fn styled(
     span_offset: usize,
 ) -> Content {
     let mut body = TextElem::packed(piece).spanned(span);
-
-    if span_offset > 0 {
-        body = body.set(TextElem::span_offset, span_offset);
-    }
+    body.set_span_offset(span_offset);
 
     if style.foreground != foreground {
         let color = to_typst(style.foreground);

@@ -554,6 +554,13 @@ int main() {
 </html>
 ```
 
+--- raw-highlight-text-show-rule html ---
+// Text show rules can match across highlighted pieces with the same style, but
+// not across pieces with different styles.
+#show "(x, y)": it => [⟨#it.text⟩]
+#show "let z": [Should not match]
+```rs let z = foo(x, y);```
+
 --- raw-highlight-html-jinja2 paged ---
 #set page(width: auto)
 // FUTURE: Convert to raw syntax when we re-enable non-identifier language tags

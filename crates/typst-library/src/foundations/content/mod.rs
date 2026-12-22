@@ -116,9 +116,8 @@ impl Content {
     /// The offset of the content's start within the syntax node referenced by
     /// its span.
     ///
-    /// This is only non-zero for text that was sliced by a text show rule. It
-    /// is independent of `TextElem::span_offset`, which lives in the styles. If
-    /// both are present, they add up.
+    /// This is only non-zero for text that was split up, by a text show rule or
+    /// by syntax highlighting.
     pub fn span_offset(&self) -> usize {
         self.0.meta().span_offset as usize
     }
